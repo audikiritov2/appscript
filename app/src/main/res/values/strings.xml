@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Script Launcher</string>
+    <string name="app_name">SPX Script</string>
     <string name="hint_link">Tempel link Apps Script</string>
     <string name="tempel">Tempel</string>
     <string name="buka">Buka</string>

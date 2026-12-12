@@ -1,4 +1,4 @@
-# Script Launcher
+# SPX Script
 
 Aplikasi Android sederhana (WebView) untuk membuka link Apps Script web app
 (`script.google.com/macros/s/.../exec`) seperti aplikasi biasa.
