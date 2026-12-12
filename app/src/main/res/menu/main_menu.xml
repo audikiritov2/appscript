@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_share_apk"
+        android:title="@string/bagikan_apk" />
+    <item
+        android:id="@+id/action_export"
+        android:title="@string/ekspor_daftar" />
+    <item
+        android:id="@+id/action_import"
+        android:title="@string/impor_daftar" />
+    <item
+        android:id="@+id/action_default"
+        android:title="@string/atur_default" />
+</menu>

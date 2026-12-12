@@ -1,0 +1,28 @@
+package com.scriptlauncher.app
+
+import android.net.Uri
+
+object UrlUtils {
+
+    private val urlRegex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Ambil link pertama dari teks (misalnya pesan WhatsApp). Mengembalikan null
+     * jika tidak ada link yang valid. Link http dipaksa menjadi https.
+     */
+    fun extract(text: String?): String? {
+        if (text.isNullOrBlank()) return null
+        val trimmed = text.trim()
+
+        val raw: String = urlRegex.find(trimmed)?.value
+            ?: if (!trimmed.contains(' ') && trimmed.contains('.')) "https://$trimmed" else return null
+
+        val cleaned = raw.trimEnd('.', ',', ')', ']', '>', '"', '\'')
+        val https = if (cleaned.startsWith("http://", ignoreCase = true)) {
+            "https://" + cleaned.substring(7)
+        } else {
+            cleaned
+        }
+        return if (Uri.parse(https).host.isNullOrBlank()) null else https
+    }
+}

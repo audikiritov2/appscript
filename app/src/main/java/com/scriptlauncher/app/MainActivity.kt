@@ -1,0 +1,407 @@
+package com.scriptlauncher.app
+
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.chip.Chip
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var store: LinkStore
+    private lateinit var adapter: LinkAdapter
+    private lateinit var etUrl: TextInputEditText
+    private lateinit var etSearch: EditText
+    private lateinit var emptyView: View
+    private lateinit var tvEmptyIcon: TextView
+    private lateinit var tvEmptyTitle: TextView
+    private lateinit var tvEmptyBody: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        store = LinkStore(this)
+        etUrl = findViewById(R.id.etUrl)
+        etSearch = findViewById(R.id.etSearch)
+        emptyView = findViewById(R.id.emptyView)
+        tvEmptyIcon = findViewById(R.id.tvEmptyIcon)
+        tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
+        tvEmptyBody = findViewById(R.id.tvEmptyBody)
+
+        adapter = LinkAdapter(
+            all = store.load().toMutableList(),
+            generalLabel = getString(R.string.umum),
+            onOpen = { openUrl(it.url) },
+            onEdit = { showLinkDialog(it, it.url) }
+        )
+        val rv = findViewById<RecyclerView>(R.id.rvLinks)
+        rv.layoutManager = LinearLayoutManager(this)
+        rv.adapter = adapter
+        attachSwipeToDelete(rv)
+
+        findViewById<TextInputLayout>(R.id.tilUrl).setEndIconOnClickListener { pasteFromClipboard() }
+        findViewById<View>(R.id.btnOpen).setOnClickListener { openFromField() }
+        findViewById<View>(R.id.btnSave).setOnClickListener { saveCurrent() }
+        findViewById<View>(R.id.btnMore).setOnClickListener { showMenu(it) }
+        etUrl.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO) {
+                openFromField()
+                true
+            } else {
+                false
+            }
+        }
+        etSearch.doAfterTextChanged {
+            adapter.query = it?.toString().orEmpty()
+            refreshEmpty()
+        }
+
+        refreshEmpty()
+        if (savedInstanceState == null) handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    // Link yang dibagikan dari WhatsApp / Chrome lewat menu "Bagikan"
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val imported = LinkCodec.decode(text)
+        if (imported != null) {
+            confirmImport(imported)
+            return
+        }
+        val url = UrlUtils.extract(text)
+        if (url == null) {
+            toast(R.string.link_tidak_valid)
+        } else {
+            openUrl(url)
+        }
+    }
+
+    private fun pasteFromClipboard() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+        val url = UrlUtils.extract(text)
+        if (url == null) {
+            toast(R.string.clipboard_kosong)
+        } else {
+            etUrl.setText(url)
+            etUrl.setSelection(url.length)
+        }
+    }
+
+    private fun openFromField() {
+        val url = UrlUtils.extract(etUrl.text?.toString())
+        if (url == null) toast(R.string.link_tidak_valid) else openUrl(url)
+    }
+
+    private fun openUrl(url: String) {
+        startActivity(Intent(this, WebActivity::class.java).putExtra(WebActivity.EXTRA_URL, url))
+    }
+
+    private fun saveCurrent() {
+        val url = UrlUtils.extract(etUrl.text?.toString())
+        if (url == null) {
+            toast(R.string.link_tidak_valid)
+            return
+        }
+        showLinkDialog(null, url)
+    }
+
+    // Dialog tambah (existing == null) atau ubah (tahan lama pada item)
+    private fun showLinkDialog(existing: SavedLink?, url: String) {
+        val view = layoutInflater.inflate(R.layout.dialog_link, null)
+        val etName = view.findViewById<EditText>(R.id.etName)
+        val etGroup = view.findViewById<EditText>(R.id.etGroup)
+        val etEmoji = view.findViewById<EditText>(R.id.etEmoji)
+        val groupChips = view.findViewById<LinearLayout>(R.id.groupChips)
+        val colorRow = view.findViewById<LinearLayout>(R.id.colorRow)
+        val dp = resources.displayMetrics.density
+
+        etName.setText(existing?.name.orEmpty())
+        etGroup.setText(existing?.group.orEmpty())
+        etEmoji.setText(existing?.emoji.orEmpty())
+        var selectedColor = existing?.color ?: 0
+
+        adapter.groups().forEach { g ->
+            groupChips.addView(Chip(this).apply {
+                text = g
+                setOnClickListener { etGroup.setText(g) }
+            })
+        }
+
+        val ringColor = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface)
+        val dots = mutableListOf<Pair<TextView, Int>>()
+        fun refreshDots() {
+            dots.forEach { (dot, c) ->
+                val ring = if (c == selectedColor) (3 * dp).toInt() else 0
+                (dot.background as GradientDrawable).setStroke(ring, ringColor)
+            }
+        }
+        for (c in listOf(0) + LinkAdapter.PALETTE.toList()) {
+            val dot = TextView(this).apply {
+                val size = (40 * dp).toInt()
+                layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                    marginEnd = (8 * dp).toInt()
+                }
+                gravity = Gravity.CENTER
+                text = if (c == 0) "A" else ""
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (c == 0) Color.parseColor("#9E9E9E") else c)
+                }
+                setOnClickListener {
+                    selectedColor = c
+                    refreshDots()
+                }
+            }
+            dots.add(dot to c)
+            colorRow.addView(dot)
+        }
+        refreshDots()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) R.string.simpan_link else R.string.ubah_link)
+            .setView(view)
+            .setPositiveButton(R.string.simpan) { _, _ ->
+                val name = etName.text.toString().trim()
+                    .ifEmpty { existing?.name ?: "Aplikasi ${adapter.all.size + 1}" }
+                val link = SavedLink(
+                    name = name,
+                    url = url,
+                    group = etGroup.text.toString().trim(),
+                    color = selectedColor,
+                    emoji = etEmoji.text.toString().trim()
+                )
+                if (existing == null) adapter.add(link) else adapter.replace(existing, link)
+                store.save(adapter.all)
+                refreshEmpty()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun attachSwipeToDelete(rv: RecyclerView) {
+        val callback = object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
+            override fun getSwipeDirs(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ): Int = if (viewHolder is LinkAdapter.ItemVH) {
+                super.getSwipeDirs(recyclerView, viewHolder)
+            } else {
+                0
+            }
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean = false
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val pos = viewHolder.bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION) return
+                val link = adapter.linkAt(pos) ?: return
+                val index = adapter.remove(link)
+                store.save(adapter.all)
+                refreshEmpty()
+                Snackbar.make(findViewById(R.id.root), R.string.dihapus, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.urungkan) {
+                        adapter.insertAt(index, link)
+                        store.save(adapter.all)
+                        refreshEmpty()
+                    }
+                    .show()
+            }
+        }
+        ItemTouchHelper(callback).attachToRecyclerView(rv)
+    }
+
+    private fun showMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menuInflater.inflate(R.menu.main_menu, menu)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    R.id.action_default -> openDefaultSettings()
+                    R.id.action_share_apk -> shareApk()
+                    R.id.action_export -> exportList()
+                    R.id.action_import -> importList()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    // Ekspor: kirim daftar sebagai teks (mis. ke grup WhatsApp tim)
+    private fun exportList() {
+        if (adapter.all.isEmpty()) {
+            toast(R.string.ekspor_kosong)
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, LinkCodec.encode(adapter.all))
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    // Impor: tempel teks daftar (otomatis terisi jika clipboard berisi daftar)
+    private fun importList() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+        val input = EditText(this).apply {
+            hint = getString(R.string.tempel_daftar_hint)
+            minLines = 4
+            maxLines = 8
+            gravity = Gravity.TOP
+            if (LinkCodec.decode(clip) != null) setText(clip)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.impor_daftar)
+            .setView(padded(input))
+            .setPositiveButton(R.string.impor) { _, _ ->
+                val list = LinkCodec.decode(input.text.toString())
+                if (list == null) toast(R.string.impor_gagal) else mergeImport(list)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmImport(list: List<SavedLink>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.impor_daftar)
+            .setMessage(getString(R.string.impor_konfirmasi, list.size))
+            .setPositiveButton(R.string.impor) { _, _ -> mergeImport(list) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // Gabungkan ke daftar; link yang sudah ada (URL sama) dilewati
+    private fun mergeImport(list: List<SavedLink>) {
+        val fresh = list.filter { n -> adapter.all.none { it.url == n.url } }
+        fresh.forEach { adapter.add(it) }
+        store.save(adapter.all)
+        refreshEmpty()
+        Toast.makeText(this, getString(R.string.impor_selesai, fresh.size), Toast.LENGTH_LONG).show()
+    }
+
+    // Kirim link unduh APK ke grup WhatsApp tim (link disimpan di HP)
+    private fun shareApk() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.link_apk_hint)
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(store.apkUrl)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.bagikan_apk)
+            .setView(padded(input))
+            .setPositiveButton(R.string.bagikan) { _, _ ->
+                val url = UrlUtils.extract(input.text.toString())
+                if (url == null) {
+                    toast(R.string.link_tidak_valid)
+                } else {
+                    store.apkUrl = url
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, getString(R.string.pesan_bagikan, url))
+                    }
+                    startActivity(Intent.createChooser(send, null))
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun padded(child: View): FrameLayout {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        return FrameLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(child)
+        }
+    }
+
+    private fun refreshEmpty() {
+        val total = adapter.all.size
+        etSearch.visibility = if (total > 0) View.VISIBLE else View.GONE
+        if (adapter.visibleCount() == 0) {
+            emptyView.visibility = View.VISIBLE
+            if (total == 0) {
+                tvEmptyIcon.text = "🚀"
+                tvEmptyTitle.setText(R.string.kosong_judul)
+                tvEmptyBody.setText(R.string.kosong_isi)
+            } else {
+                tvEmptyIcon.text = "🔍"
+                tvEmptyTitle.setText(R.string.tidak_ditemukan)
+                tvEmptyBody.setText(R.string.coba_kata_lain)
+            }
+        } else {
+            emptyView.visibility = View.GONE
+        }
+    }
+
+    // Android 12+ : link domain Google tidak bisa dibuka otomatis tanpa izin manual
+    private fun openDefaultSettings() {
+        val pkg = Uri.parse("package:$packageName")
+        Toast.makeText(this, R.string.petunjuk_buka_default, Toast.LENGTH_LONG).show()
+        val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, pkg)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        }
+        try {
+            startActivity(primary)
+        } catch (e: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+            } catch (e2: ActivityNotFoundException) {
+                toast(R.string.pengaturan_gagal)
+            }
+        }
+    }
+
+    private fun toast(resId: Int) = Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
+}
