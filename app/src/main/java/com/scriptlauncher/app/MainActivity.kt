@@ -172,8 +172,12 @@ class MainActivity : AppCompatActivity() {
         if (url == null) toast(R.string.link_tidak_valid) else openUrl(url)
     }
 
-    private fun openUrl(url: String) {
-        startActivity(Intent(this, WebActivity::class.java).putExtra(WebActivity.EXTRA_URL, url))
+    private fun openUrl(url: String, desktop: Boolean = false) {
+        startActivity(
+            Intent(this, WebActivity::class.java)
+                .putExtra(WebActivity.EXTRA_URL, url)
+                .putExtra(WebActivity.EXTRA_DESKTOP, desktop)
+        )
     }
 
     // Buka aplikasi tersimpan: dalam aplikasi (WebView) atau Chrome dengan akun pilihan
@@ -187,7 +191,7 @@ class MainActivity : AppCompatActivity() {
                 toast(R.string.tidak_bisa_dibuka)
             }
         } else {
-            openUrl(url)
+            openUrl(url, link.desktop)
         }
     }
 
@@ -215,6 +219,7 @@ class MainActivity : AppCompatActivity() {
         etEmoji.setText(existing?.emoji.orEmpty())
         var selectedColor = existing?.color ?: 0
 
+        val viewGroup = view.findViewById<ChipGroup>(R.id.viewGroup)
         val modeGroup = view.findViewById<ChipGroup>(R.id.modeGroup)
         val accountGroup = view.findViewById<ChipGroup>(R.id.accountGroup)
         fun addChoice(group: ChipGroup, label: String, value: Any, checked: Boolean) {
@@ -225,6 +230,8 @@ class MainActivity : AppCompatActivity() {
             group.addView(chip)
             if (checked) group.check(chip.id)
         }
+        addChoice(viewGroup, getString(R.string.tampilan_mobile), false, existing?.desktop != true)
+        addChoice(viewGroup, getString(R.string.tampilan_desktop), true, existing?.desktop == true)
         addChoice(modeGroup, getString(R.string.mode_app), false, existing?.chrome != true)
         addChoice(modeGroup, getString(R.string.mode_chrome), true, existing?.chrome == true)
         addChoice(accountGroup, getString(R.string.akun_otomatis), -1, (existing?.account ?: -1) < 0)
@@ -283,7 +290,8 @@ class MainActivity : AppCompatActivity() {
                     color = selectedColor,
                     emoji = etEmoji.text.toString().trim(),
                     chrome = (view.findViewById<Chip>(modeGroup.checkedChipId)?.tag as? Boolean) ?: false,
-                    account = (view.findViewById<Chip>(accountGroup.checkedChipId)?.tag as? Int) ?: -1
+                    account = (view.findViewById<Chip>(accountGroup.checkedChipId)?.tag as? Int) ?: -1,
+                    desktop = (view.findViewById<Chip>(viewGroup.checkedChipId)?.tag as? Boolean) ?: false
                 )
                 deletedUrls.remove(link.url)
                 if (existing == null) adapter.add(link) else adapter.replace(existing, link)
@@ -351,6 +359,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Pilihan desktop/mobile bisa berubah dari layar web: muat ulang dari penyimpanan
+        val fresh = store.load()
+        if (fresh != adapter.all) {
+            adapter.all.clear()
+            adapter.all.addAll(fresh)
+            adapter.rebuild()
+        }
         applyMode()
         refreshRecent()
         refreshStats()

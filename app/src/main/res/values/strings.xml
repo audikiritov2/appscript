@@ -86,4 +86,8 @@
     <string name="semua_aplikasi">Semua aplikasi</string>
     <string name="hint_admin">Tahan kartu: ubah atau hapus</string>
     <string name="pas_layar">Pas layar (otomatis)</string>
+    <string name="mode_desktop">Mode desktop</string>
+    <string name="tampilan">Tampilan</string>
+    <string name="tampilan_mobile">Mobile</string>
+    <string name="tampilan_desktop">Desktop</string>
 </resources>

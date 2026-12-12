@@ -44,6 +44,8 @@ class WebActivity : AppCompatActivity() {
     private var startUrl: String = ""
     private var startHost: String = ""
     private var fitOn = true
+    private var desktop = false
+    private var defaultUa = ""
     private var fitHandler: ScriptHandler? = null
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -85,6 +87,7 @@ class WebActivity : AppCompatActivity() {
         }
         startUrl = url
         startHost = Uri.parse(url).host.orEmpty()
+        desktop = intent?.getBooleanExtra(EXTRA_DESKTOP, false) ?: false
 
         setContentView(R.layout.activity_web)
         webView = findViewById(R.id.webView)
@@ -127,7 +130,8 @@ class WebActivity : AppCompatActivity() {
 
         // Hilangkan celah kiri-kanan: script dijalankan di semua frame (termasuk iframe Apps Script)
         fitOn = LinkStore(this).fitMode
-        if (fitOn) enableFit()
+        defaultUa = webView.settings.userAgentString
+        applyViewMode()
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -144,7 +148,7 @@ class WebActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
-                if (fitOn) view.evaluateJavascript(FIT_SCRIPT, null)
+                if (fitOn && !desktop) view.evaluateJavascript(FIT_SCRIPT, null)
             }
         }
 
@@ -196,6 +200,26 @@ class WebActivity : AppCompatActivity() {
         }
 
         webView.setDownloadListener { url, _, _, _, _ -> openExternal(Uri.parse(url)) }
+    }
+
+    // Mobile: lebar layar + pas layar otomatis. Desktop: UA desktop, layout lebar, bisa zoom.
+    private fun applyViewMode() {
+        val s = webView.settings
+        fitHandler?.remove()
+        fitHandler = null
+        if (desktop) {
+            s.userAgentString = DESKTOP_UA
+            s.useWideViewPort = true
+            s.loadWithOverviewMode = true
+            s.builtInZoomControls = true
+            s.displayZoomControls = false
+        } else {
+            s.userAgentString = defaultUa
+            s.useWideViewPort = true
+            s.loadWithOverviewMode = false
+            s.builtInZoomControls = false
+            if (fitOn) enableFit()
+        }
     }
 
     private fun enableFit() {
@@ -313,6 +337,12 @@ class WebActivity : AppCompatActivity() {
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_fit)?.isEnabled = !desktop
+        menu.findItem(R.id.action_desktop)?.isChecked = desktop
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         android.R.id.home -> {
             finish()
@@ -322,16 +352,19 @@ class WebActivity : AppCompatActivity() {
             webView.reload()
             true
         }
+        R.id.action_desktop -> {
+            desktop = !desktop
+            item.isChecked = desktop
+            applyViewMode()
+            LinkStore(this).setDesktop(startUrl, desktop)
+            webView.reload()
+            true
+        }
         R.id.action_fit -> {
             fitOn = !fitOn
             LinkStore(this).fitMode = fitOn
             item.isChecked = fitOn
-            if (fitOn) {
-                enableFit()
-            } else {
-                fitHandler?.remove()
-                fitHandler = null
-            }
+            applyViewMode()
             webView.reload()
             true
         }
@@ -386,6 +419,10 @@ class WebActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_URL = "extra_url"
+        const val EXTRA_DESKTOP = "extra_desktop"
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/124.0.0.0 Safari/537.36"
         private const val PHOTO_DIR = "photos"
 
         // Pas layar: margin 0, lebar = lebar layar, dan konten yang lebih lebar dari layar

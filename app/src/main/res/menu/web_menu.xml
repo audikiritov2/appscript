@@ -6,6 +6,11 @@
         android:title="@string/muat_ulang"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_desktop"
+        android:checkable="true"
+        android:title="@string/mode_desktop"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_fit"
         android:checkable="true"
         android:title="@string/pas_layar"

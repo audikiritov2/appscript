@@ -132,13 +132,11 @@ class LinkAdapter(
         holder.avatar.text = labelOf(link)
         (holder.avatar.background.mutate() as GradientDrawable).setColor(color)
 
-        val extra = buildString {
-            if (link.chrome) append("Chrome")
-            if (link.account >= 0) {
-                if (isNotEmpty()) append(" · ")
-                append("Akun ${link.account + 1}")
-            }
-        }
+        val parts = mutableListOf<String>()
+        if (link.chrome) parts.add("Chrome")
+        if (link.desktop) parts.add("Desktop")
+        if (link.account >= 0) parts.add("Akun ${link.account + 1}")
+        val extra = parts.joinToString(" · ")
         holder.badge.text = extra
         holder.badge.visibility = if (extra.isEmpty()) View.GONE else View.VISIBLE
 

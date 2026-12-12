@@ -26,6 +26,17 @@ object UrlUtils {
         return if (Uri.parse(https).host.isNullOrBlank()) null else https
     }
 
+    /** Buang parameter authuser (untuk membandingkan URL). */
+    fun stripAccount(url: String): String {
+        val uri = Uri.parse(url)
+        if (!uri.queryParameterNames.contains("authuser")) return url
+        val builder = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.filter { it != "authuser" }.forEach { name ->
+            uri.getQueryParameters(name).forEach { builder.appendQueryParameter(name, it) }
+        }
+        return builder.build().toString()
+    }
+
     /** Tambahkan authuser=N (pilih akun Google di Chrome). account < 0 = tidak diubah. */
     fun withAccount(url: String, account: Int): String {
         if (account < 0) return url

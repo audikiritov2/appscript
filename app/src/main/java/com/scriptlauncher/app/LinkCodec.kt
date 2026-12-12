@@ -21,6 +21,7 @@ object LinkCodec {
                     .put("emoji", it.emoji)
                     .put("chrome", it.chrome)
                     .put("account", it.account)
+                    .put("desktop", it.desktop)
             )
         }
         val root = JSONObject().put("app", MARK).put("links", arr)
@@ -49,7 +50,8 @@ object LinkCodec {
                         color = o.optInt("color", 0),
                         emoji = o.optString("emoji", ""),
                         chrome = o.optBoolean("chrome", false),
-                        account = o.optInt("account", -1)
+                        account = o.optInt("account", -1),
+                        desktop = o.optBoolean("desktop", false)
                     )
                 )
             }

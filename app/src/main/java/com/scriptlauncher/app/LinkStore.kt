@@ -19,7 +19,8 @@ data class SavedLink(
     val color: Int = 0,
     val emoji: String = "",
     val chrome: Boolean = false,
-    val account: Int = -1
+    val account: Int = -1,
+    val desktop: Boolean = false
 )
 
 class LinkStore(context: Context) {
@@ -63,6 +64,12 @@ class LinkStore(context: Context) {
             prefs.edit().putBoolean(KEY_FIT, value).apply()
         }
 
+    /** Ingat pilihan tampilan (desktop/mobile) untuk aplikasi dengan URL ini. */
+    fun setDesktop(url: String, desktop: Boolean) {
+        val base = UrlUtils.stripAccount(url)
+        save(load().map { if (UrlUtils.stripAccount(it.url) == base) it.copy(desktop = desktop) else it })
+    }
+
     fun load(): List<SavedLink> {
         // Pertama kali dibuka: isi daftar dengan link bawaan (DefaultLinks.kt)
         if (!prefs.contains(KEY)) {
@@ -87,7 +94,8 @@ class LinkStore(context: Context) {
                         color = o.optInt("color", 0),
                         emoji = o.optString("emoji", ""),
                         chrome = o.optBoolean("chrome", false),
-                        account = o.optInt("account", -1)
+                        account = o.optInt("account", -1),
+                        desktop = o.optBoolean("desktop", false)
                     )
                 )
             }
@@ -107,6 +115,7 @@ class LinkStore(context: Context) {
                     .put("emoji", it.emoji)
                     .put("chrome", it.chrome)
                     .put("account", it.account)
+                    .put("desktop", it.desktop)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()
