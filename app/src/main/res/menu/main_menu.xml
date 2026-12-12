@@ -4,6 +4,12 @@
         android:id="@+id/action_share_apk"
         android:title="@string/bagikan_apk" />
     <item
+        android:id="@+id/action_pull"
+        android:title="@string/tarik_github" />
+    <item
+        android:id="@+id/action_push"
+        android:title="@string/simpan_github" />
+    <item
         android:id="@+id/action_export"
         android:title="@string/ekspor_daftar" />
     <item

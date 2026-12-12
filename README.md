@@ -37,3 +37,10 @@ Edit `app/src/main/java/com/scriptlauncher/app/DefaultLinks.kt`, isi daftar
 Di aplikasi, tekan **Atur buka link otomatis**, pilih **Tambahkan tautan**,
 centang `script.google.com`. Cukup sekali per HP (aturan Android 12+).
 Tanpa itu, tetap bisa lewat tombol **Bagikan** atau tombol **Tempel**.
+
+## Sinkron daftar tim lewat GitHub (tanpa token)
+
+- Daftar tim ada di `links.json` di repo ini (PUBLIK).
+- Menu ⋮ -> **Tarik dari GitHub**: ambil daftar terbaru. Aplikasi juga menarik otomatis saat dibuka.
+- Menu ⋮ -> **Simpan ke GitHub**: daftar disalin, halaman edit `links.json` terbuka di Chrome.
+  Hapus isi lama, tempel, lalu Commit (perlu login GitHub di Chrome).

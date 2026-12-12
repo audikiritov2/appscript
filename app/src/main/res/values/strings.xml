@@ -58,4 +58,11 @@
     <string name="akun_n">Akun %1$d</string>
     <string name="petunjuk_akun">Mode Chrome memakai akun Google yang sudah login di Chrome. Akun 1 = akun pertama di Chrome, dst. Pakai mode ini untuk Apps Script yang meminta login.</string>
     <string name="ganti_akun">Ganti akun Google</string>
+    <string name="tarik_github">Tarik dari GitHub</string>
+    <string name="simpan_github">Simpan ke GitHub</string>
+    <string name="tarik_gagal">Gagal mengambil dari GitHub (cek internet)</string>
+    <string name="tarik_selesai">%1$d baru, %2$d diperbarui</string>
+    <string name="sudah_terbaru">Sudah yang terbaru</string>
+    <string name="lanjut">Lanjut</string>
+    <string name="simpan_github_info">Daftar akan disalin ke clipboard dan halaman edit GitHub dibuka. Di sana, hapus semua isi file, tempel, lalu tekan Commit. Daftar ini PUBLIK: jangan simpan link rahasia.</string>
 </resources>

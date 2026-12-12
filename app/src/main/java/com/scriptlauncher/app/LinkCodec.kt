@@ -9,7 +9,7 @@ object LinkCodec {
 
     private const val MARK = "scriptlauncher"
 
-    fun encode(items: List<SavedLink>): String {
+    fun encode(items: List<SavedLink>, indent: Int = 0): String {
         val arr = JSONArray()
         items.forEach {
             arr.put(
@@ -23,7 +23,8 @@ object LinkCodec {
                     .put("account", it.account)
             )
         }
-        return JSONObject().put("app", MARK).put("links", arr).toString()
+        val root = JSONObject().put("app", MARK).put("links", arr)
+        return if (indent > 0) root.toString(indent) else root.toString()
     }
 
     /** null jika teks bukan daftar Script Launcher yang valid. */

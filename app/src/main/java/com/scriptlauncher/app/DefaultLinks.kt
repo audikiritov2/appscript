@@ -11,3 +11,7 @@ package com.scriptlauncher.app
  */
 val DEFAULT_LINKS: List<SavedLink> = listOf(
 )
+
+// Sumber daftar tim di GitHub (publik, tanpa token)
+const val SYNC_RAW_URL = "https://raw.githubusercontent.com/audikiritov2/appscript/main/links.json"
+const val SYNC_EDIT_URL = "https://github.com/audikiritov2/appscript/edit/main/links.json"

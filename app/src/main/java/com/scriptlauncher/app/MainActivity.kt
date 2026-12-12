@@ -1,6 +1,7 @@
 package com.scriptlauncher.app
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,8 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -86,7 +89,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshEmpty()
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            handleShare(intent)
+            pullFromGithub(silent = true)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -297,6 +303,8 @@ class MainActivity : AppCompatActivity() {
                 when (it.itemId) {
                     R.id.action_default -> openDefaultSettings()
                     R.id.action_share_apk -> shareApk()
+                    R.id.action_pull -> pullFromGithub(silent = false)
+                    R.id.action_push -> pushToGithub()
                     R.id.action_export -> exportList()
                     R.id.action_import -> importList()
                 }
@@ -354,13 +362,82 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // Gabungkan ke daftar; link yang sudah ada (URL sama) dilewati
-    private fun mergeImport(list: List<SavedLink>) {
-        val fresh = list.filter { n -> adapter.all.none { it.url == n.url } }
-        fresh.forEach { adapter.add(it) }
-        store.save(adapter.all)
-        refreshEmpty()
-        Toast.makeText(this, getString(R.string.impor_selesai, fresh.size), Toast.LENGTH_LONG).show()
+    // Gabungkan ke daftar. Dari GitHub: link yang sudah ada diperbarui (nama, divisi, emoji, warna);
+    // pengaturan lokal (mode Chrome, akun) tetap dipertahankan.
+    private fun mergeImport(
+        list: List<SavedLink>,
+        fromGithub: Boolean = false,
+        silent: Boolean = false
+    ) {
+        var added = 0
+        var updated = 0
+        for (n in list) {
+            val old = adapter.all.firstOrNull { it.url == n.url }
+            if (old == null) {
+                adapter.add(n)
+                added++
+            } else if (fromGithub) {
+                val merged = old.copy(name = n.name, group = n.group, color = n.color, emoji = n.emoji)
+                if (merged != old) {
+                    adapter.replace(old, merged)
+                    updated++
+                }
+            }
+        }
+        if (added + updated > 0) {
+            store.save(adapter.all)
+            refreshEmpty()
+        }
+        if (silent && added + updated == 0) return
+        val msg = when {
+            !fromGithub -> getString(R.string.impor_selesai, added)
+            added + updated == 0 -> getString(R.string.sudah_terbaru)
+            else -> getString(R.string.tarik_selesai, added, updated)
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
+
+    // Tarik daftar tim dari GitHub (publik, tanpa token)
+    private fun pullFromGithub(silent: Boolean) {
+        Thread {
+            val text = try {
+                val conn = (URL(SYNC_RAW_URL).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    useCaches = false
+                }
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val list = LinkCodec.decode(text)
+                if (list == null) {
+                    if (!silent) toast(R.string.tarik_gagal)
+                } else {
+                    mergeImport(list, fromGithub = true, silent = silent)
+                }
+            }
+        }.start()
+    }
+
+    // Simpan ke GitHub tanpa token: daftar disalin, halaman edit file dibuka di Chrome
+    private fun pushToGithub() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.simpan_github)
+            .setMessage(R.string.simpan_github_info)
+            .setPositiveButton(R.string.lanjut) { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("links", LinkCodec.encode(adapter.all, 2)))
+                try {
+                    CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(SYNC_EDIT_URL))
+                } catch (e: ActivityNotFoundException) {
+                    toast(R.string.tidak_bisa_dibuka)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     // Kirim link unduh APK ke grup WhatsApp tim (link disimpan di HP)
