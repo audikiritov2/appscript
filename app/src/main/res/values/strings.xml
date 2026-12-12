@@ -75,4 +75,14 @@
     <string name="tersimpan_github">Tersimpan ke GitHub ✓</string>
     <string name="login_info">Tempel token GitHub (fine-grained, hanya repo appscript, izin Contents: Read and write). Token disimpan terenkripsi di HP ini. Setelah login, setiap tambah, ubah, dan hapus link langsung disimpan ke GitHub.</string>
     <string name="logout_info">Token dihapus dari HP ini. Perubahan berikutnya tidak lagi dikirim ke GitHub.</string>
+    <string name="ubah">Ubah</string>
+    <string name="mode_admin">ADMIN</string>
+    <string name="mode_anggota">ANGGOTA</string>
+    <string name="stat_aplikasi">Aplikasi</string>
+    <string name="stat_divisi">Divisi</string>
+    <string name="stat_sinkron">Sinkron</string>
+    <string name="terakhir_dibuka">Terakhir dibuka</string>
+    <string name="buka_cepat">Buka cepat</string>
+    <string name="semua_aplikasi">Semua aplikasi</string>
+    <string name="hint_admin">Tahan kartu: ubah atau hapus</string>
 </resources>

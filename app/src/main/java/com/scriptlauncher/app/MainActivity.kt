@@ -22,10 +22,15 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import java.net.HttpURLConnection
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.net.URL
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -48,6 +53,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmptyIcon: TextView
     private lateinit var tvEmptyTitle: TextView
     private lateinit var tvEmptyBody: TextView
+    private lateinit var recentAdapter: RecentAdapter
+    private lateinit var tvMode: TextView
+    private lateinit var tvGreeting: TextView
+    private lateinit var tvStatApps: TextView
+    private lateinit var tvStatGroups: TextView
+    private lateinit var tvStatSync: TextView
+    private lateinit var tvHint: TextView
+    private lateinit var btnSave: View
+    private lateinit var sectionRecent: View
     private val pushExecutor = Executors.newSingleThreadExecutor()
     private val deletedUrls = mutableSetOf<String>()
 
@@ -62,17 +76,32 @@ class MainActivity : AppCompatActivity() {
         tvEmptyIcon = findViewById(R.id.tvEmptyIcon)
         tvEmptyTitle = findViewById(R.id.tvEmptyTitle)
         tvEmptyBody = findViewById(R.id.tvEmptyBody)
+        tvMode = findViewById(R.id.tvMode)
+        tvGreeting = findViewById(R.id.tvGreeting)
+        tvStatApps = findViewById(R.id.tvStatApps)
+        tvStatGroups = findViewById(R.id.tvStatGroups)
+        tvStatSync = findViewById(R.id.tvStatSync)
+        tvHint = findViewById(R.id.tvHint)
+        btnSave = findViewById(R.id.btnSave)
+        sectionRecent = findViewById(R.id.sectionRecent)
 
         adapter = LinkAdapter(
             all = store.load().toMutableList(),
             generalLabel = getString(R.string.umum),
             onOpen = { openLink(it) },
-            onEdit = { showLinkDialog(it, it.url) }
+            onEdit = { if (store.adminToken != null) showItemMenu(it) }
         )
         val rv = findViewById<RecyclerView>(R.id.rvLinks)
-        rv.layoutManager = LinearLayoutManager(this)
+        val grid = GridLayoutManager(this, 2)
+        grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int =
+                if (adapter.getItemViewType(position) == LinkAdapter.TYPE_HEADER) 2 else 1
+        }
+        rv.layoutManager = grid
         rv.adapter = adapter
-        attachSwipeToDelete(rv)
+
+        recentAdapter = RecentAdapter { openLink(it) }
+        findViewById<RecyclerView>(R.id.rvRecent).adapter = recentAdapter
 
         findViewById<TextInputLayout>(R.id.tilUrl).setEndIconOnClickListener { pasteFromClipboard() }
         findViewById<View>(R.id.btnOpen).setOnClickListener { openFromField() }
@@ -92,6 +121,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshEmpty()
+        applyMode()
+        refreshRecent()
         if (savedInstanceState == null) {
             handleShare(intent)
             pullFromGithub(silent = true)
@@ -147,6 +178,7 @@ class MainActivity : AppCompatActivity() {
 
     // Buka aplikasi tersimpan: dalam aplikasi (WebView) atau Chrome dengan akun pilihan
     private fun openLink(link: SavedLink) {
+        store.pushRecent(link.url)
         val url = UrlUtils.withAccount(link.url, link.account)
         if (link.chrome) {
             try {
@@ -262,52 +294,77 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun attachSwipeToDelete(rv: RecyclerView) {
-        val callback = object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-        ) {
-            override fun getSwipeDirs(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder
-            ): Int = if (viewHolder is LinkAdapter.ItemVH) {
-                super.getSwipeDirs(recyclerView, viewHolder)
-            } else {
-                0
+    // Tahan kartu (admin): ubah atau hapus
+    private fun showItemMenu(link: SavedLink) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(link.name)
+            .setItems(arrayOf(getString(R.string.ubah), getString(R.string.hapus))) { _, which ->
+                if (which == 0) showLinkDialog(link, link.url) else deleteLink(link)
             }
+            .show()
+    }
 
-            override fun onMove(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean = false
-
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val pos = viewHolder.bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return
-                val link = adapter.linkAt(pos) ?: return
-                deletedUrls.add(link.url)
-                val index = adapter.remove(link)
+    private fun deleteLink(link: SavedLink) {
+        deletedUrls.add(link.url)
+        val index = adapter.remove(link)
+        saveAll()
+        refreshEmpty()
+        Snackbar.make(findViewById(R.id.root), R.string.dihapus, Snackbar.LENGTH_LONG)
+            .setAction(R.string.urungkan) {
+                deletedUrls.remove(link.url)
+                adapter.insertAt(index, link)
                 saveAll()
                 refreshEmpty()
-                Snackbar.make(findViewById(R.id.root), R.string.dihapus, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.urungkan) {
-                        deletedUrls.remove(link.url)
-                        adapter.insertAt(index, link)
-                        saveAll()
-                        refreshEmpty()
-                    }
-                    .show()
             }
+            .show()
+    }
+
+    // Admin: bisa simpan/ubah/hapus. Anggota: hanya lihat dan buka (isi link untuk buka tetap ada).
+    private fun applyMode() {
+        val admin = store.adminToken != null
+        tvMode.setText(if (admin) R.string.mode_admin else R.string.mode_anggota)
+        btnSave.visibility = if (admin) View.VISIBLE else View.GONE
+        tvHint.visibility = if (admin) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshStats() {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val sapa = when {
+            h < 11 -> "Selamat pagi"
+            h < 15 -> "Selamat siang"
+            h < 18 -> "Selamat sore"
+            else -> "Selamat malam"
         }
-        ItemTouchHelper(callback).attachToRecyclerView(rv)
+        val tgl = SimpleDateFormat("EEE, d MMM", Locale("id", "ID")).format(Date())
+        tvGreeting.text = "$sapa · $tgl"
+        tvStatApps.text = adapter.all.size.toString()
+        tvStatGroups.text = adapter.groups().size.toString()
+        val sync = store.lastSync
+        tvStatSync.text = if (sync == 0L) "–" else SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(sync))
+    }
+
+    private fun refreshRecent() {
+        val links = store.recent().mapNotNull { u -> adapter.all.firstOrNull { it.url == u } }
+        recentAdapter.submit(links)
+        sectionRecent.visibility = if (links.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyMode()
+        refreshRecent()
+        refreshStats()
     }
 
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menuInflater.inflate(R.menu.main_menu, menu)
+            val admin = store.adminToken != null
             menu.findItem(R.id.action_login).setTitle(
-                if (store.adminToken != null) R.string.logout_admin else R.string.login_admin
+                if (admin) R.string.logout_admin else R.string.login_admin
             )
+            menu.findItem(R.id.action_push).isVisible = admin
+            menu.findItem(R.id.action_import).isVisible = admin
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_default -> openDefaultSettings()
@@ -427,7 +484,9 @@ class MainActivity : AppCompatActivity() {
                 if (list == null) {
                     if (!silent) toast(R.string.tarik_gagal)
                 } else {
+                    store.lastSync = System.currentTimeMillis()
                     mergeImport(list, fromGithub = true, silent = silent)
+                    refreshStats()
                 }
             }
         }.start()
@@ -458,7 +517,10 @@ class MainActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.logout_admin)
                 .setMessage(R.string.logout_info)
-                .setPositiveButton(R.string.keluar) { _, _ -> store.adminToken = null }
+                .setPositiveButton(R.string.keluar) { _, _ ->
+                    store.adminToken = null
+                    applyMode()
+                }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
             return
@@ -482,6 +544,7 @@ class MainActivity : AppCompatActivity() {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         if (r.ok) {
                             store.adminToken = token
+                            applyMode()
                             Toast.makeText(this, R.string.login_berhasil, Toast.LENGTH_LONG).show()
                         } else {
                             Toast.makeText(this, r.message, Toast.LENGTH_LONG).show()
@@ -517,6 +580,10 @@ class MainActivity : AppCompatActivity() {
                     extra.forEach { adapter.add(it) }
                     store.save(adapter.all)
                     refreshEmpty()
+                }
+                if (result.ok) {
+                    store.lastSync = System.currentTimeMillis()
+                    refreshStats()
                 }
                 val msg = if (result.ok) getString(R.string.tersimpan_github) else result.message
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -577,6 +644,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             emptyView.visibility = View.GONE
         }
+        refreshStats()
     }
 
     // Android 12+ : link domain Google tidak bisa dibuka otomatis tanpa izin manual

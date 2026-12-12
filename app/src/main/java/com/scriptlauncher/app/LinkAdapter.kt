@@ -7,7 +7,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.card.MaterialCardView
 
 class LinkAdapter(
     val all: MutableList<SavedLink>,
@@ -29,6 +31,7 @@ class LinkAdapter(
         val avatar: TextView = view.findViewById(R.id.tvAvatar)
         val name: TextView = view.findViewById(R.id.tvName)
         val url: TextView = view.findViewById(R.id.tvUrl)
+        val badge: TextView = view.findViewById(R.id.tvBadge)
     }
 
     private var rows: List<Row> = emptyList()
@@ -123,29 +126,38 @@ class LinkAdapter(
 
     private fun bindItem(holder: ItemVH, link: SavedLink) {
         val uri = Uri.parse(link.url)
+        val color = colorOf(link)
         holder.name.text = link.name
-        val extra = buildString {
-            if (link.chrome) append(" · Chrome")
-            if (link.account >= 0) append(" · Akun ${link.account + 1}")
-        }
-        holder.url.text = "${uri.host.orEmpty()} · …/${uri.lastPathSegment.orEmpty()}$extra"
-        holder.avatar.text = link.emoji.ifBlank { link.name.trim().take(1).uppercase() }
-        val color = if (link.color != 0) {
-            link.color
-        } else {
-            PALETTE[(link.name.hashCode() and 0x7fffffff) % PALETTE.size]
-        }
+        holder.url.text = uri.host.orEmpty()
+        holder.avatar.text = labelOf(link)
         (holder.avatar.background.mutate() as GradientDrawable).setColor(color)
-        holder.itemView.setOnClickListener { onOpen(link) }
-        holder.itemView.setOnLongClickListener {
+
+        val extra = buildString {
+            if (link.chrome) append("Chrome")
+            if (link.account >= 0) {
+                if (isNotEmpty()) append(" · ")
+                append("Akun ${link.account + 1}")
+            }
+        }
+        holder.badge.text = extra
+        holder.badge.visibility = if (extra.isEmpty()) View.GONE else View.VISIBLE
+
+        // Kartu diberi warna lembut sesuai warna aplikasi supaya tampilan tidak monoton
+        val card = holder.itemView as MaterialCardView
+        card.setCardBackgroundColor(ColorUtils.setAlphaComponent(color, 34))
+        card.strokeColor = ColorUtils.setAlphaComponent(color, 90)
+        card.strokeWidth = (1 * card.resources.displayMetrics.density).toInt()
+
+        card.setOnClickListener { onOpen(link) }
+        card.setOnLongClickListener {
             onEdit(link)
             true
         }
     }
 
     companion object {
-        private const val TYPE_HEADER = 0
-        private const val TYPE_ITEM = 1
+        const val TYPE_HEADER = 0
+        const val TYPE_ITEM = 1
 
         val PALETTE = intArrayOf(
             Color.parseColor("#0F9D58"),
@@ -155,5 +167,43 @@ class LinkAdapter(
             Color.parseColor("#D93025"),
             Color.parseColor("#00897B")
         )
+
+        fun colorOf(link: SavedLink): Int =
+            if (link.color != 0) link.color
+            else PALETTE[(link.name.hashCode() and 0x7fffffff) % PALETTE.size]
+
+        fun labelOf(link: SavedLink): String =
+            link.emoji.ifBlank { link.name.trim().take(1).uppercase() }
+    }
+}
+
+/** Baris horizontal "Terakhir dibuka". */
+class RecentAdapter(
+    private val onOpen: (SavedLink) -> Unit
+) : RecyclerView.Adapter<RecentAdapter.VH>() {
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val avatar: TextView = view.findViewById(R.id.tvAvatar)
+        val name: TextView = view.findViewById(R.id.tvName)
+    }
+
+    private var items: List<SavedLink> = emptyList()
+
+    fun submit(list: List<SavedLink>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_recent, parent, false))
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val link = items[position]
+        holder.name.text = link.name
+        holder.avatar.text = LinkAdapter.labelOf(link)
+        (holder.avatar.background.mutate() as GradientDrawable).setColor(LinkAdapter.colorOf(link))
+        holder.itemView.setOnClickListener { onOpen(link) }
     }
 }

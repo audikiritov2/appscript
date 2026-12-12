@@ -41,6 +41,21 @@ class LinkStore(context: Context) {
             }.apply()
         }
 
+    /** Waktu sinkron terakhir dengan GitHub (ms), 0 = belum pernah. */
+    var lastSync: Long
+        get() = prefs.getLong(KEY_SYNC, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_SYNC, value).apply()
+        }
+
+    fun recent(): List<String> =
+        prefs.getString(KEY_RECENT, "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    fun pushRecent(url: String) {
+        val list = (listOf(url) + recent().filter { it != url }).take(8)
+        prefs.edit().putString(KEY_RECENT, list.joinToString("\n")).apply()
+    }
+
     fun load(): List<SavedLink> {
         // Pertama kali dibuka: isi daftar dengan link bawaan (DefaultLinks.kt)
         if (!prefs.contains(KEY)) {
@@ -94,5 +109,7 @@ class LinkStore(context: Context) {
         const val KEY = "items"
         const val KEY_APK = "apk_url"
         const val KEY_TOKEN = "admin_token"
+        const val KEY_SYNC = "last_sync"
+        const val KEY_RECENT = "recent"
     }
 }
