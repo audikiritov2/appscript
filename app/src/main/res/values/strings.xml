@@ -85,4 +85,5 @@
     <string name="buka_cepat">Buka cepat</string>
     <string name="semua_aplikasi">Semua aplikasi</string>
     <string name="hint_admin">Tahan kartu: ubah atau hapus</string>
+    <string name="pas_layar">Pas layar (otomatis)</string>
 </resources>

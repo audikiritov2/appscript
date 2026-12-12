@@ -56,6 +56,13 @@ class LinkStore(context: Context) {
         prefs.edit().putString(KEY_RECENT, list.joinToString("\n")).apply()
     }
 
+    /** Penyesuaian layar (pas lebar) pada halaman web. */
+    var fitMode: Boolean
+        get() = prefs.getBoolean(KEY_FIT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_FIT, value).apply()
+        }
+
     fun load(): List<SavedLink> {
         // Pertama kali dibuka: isi daftar dengan link bawaan (DefaultLinks.kt)
         if (!prefs.contains(KEY)) {
@@ -110,6 +117,7 @@ class LinkStore(context: Context) {
         const val KEY_APK = "apk_url"
         const val KEY_TOKEN = "admin_token"
         const val KEY_SYNC = "last_sync"
+        const val KEY_FIT = "fit_mode"
         const val KEY_RECENT = "recent"
     }
 }

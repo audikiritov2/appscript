@@ -30,6 +30,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -42,6 +43,8 @@ class WebActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private var startUrl: String = ""
     private var startHost: String = ""
+    private var fitOn = true
+    private var fitHandler: ScriptHandler? = null
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraUri: Uri? = null
@@ -123,9 +126,8 @@ class WebActivity : AppCompatActivity() {
         webView.overScrollMode = View.OVER_SCROLL_NEVER
 
         // Hilangkan celah kiri-kanan: script dijalankan di semua frame (termasuk iframe Apps Script)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, FIT_SCRIPT, setOf("*"))
-        }
+        fitOn = LinkStore(this).fitMode
+        if (fitOn) enableFit()
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -142,7 +144,7 @@ class WebActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
-                view.evaluateJavascript(FIT_SCRIPT, null)
+                if (fitOn) view.evaluateJavascript(FIT_SCRIPT, null)
             }
         }
 
@@ -194,6 +196,12 @@ class WebActivity : AppCompatActivity() {
         }
 
         webView.setDownloadListener { url, _, _, _, _ -> openExternal(Uri.parse(url)) }
+    }
+
+    private fun enableFit() {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            fitHandler = WebViewCompat.addDocumentStartJavaScript(webView, FIT_SCRIPT, setOf("*"))
+        }
     }
 
     // true = navigasi ditangani di sini (tidak dimuat di WebView)
@@ -301,6 +309,7 @@ class WebActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.web_menu, menu)
+        menu.findItem(R.id.action_fit).isChecked = fitOn
         return true
     }
 
@@ -310,6 +319,19 @@ class WebActivity : AppCompatActivity() {
             true
         }
         R.id.action_refresh -> {
+            webView.reload()
+            true
+        }
+        R.id.action_fit -> {
+            fitOn = !fitOn
+            LinkStore(this).fitMode = fitOn
+            item.isChecked = fitOn
+            if (fitOn) {
+                enableFit()
+            } else {
+                fitHandler?.remove()
+                fitHandler = null
+            }
             webView.reload()
             true
         }
@@ -366,15 +388,18 @@ class WebActivity : AppCompatActivity() {
         const val EXTRA_URL = "extra_url"
         private const val PHOTO_DIR = "photos"
 
+        // Pas layar: margin 0, lebar = lebar layar, dan konten yang lebih lebar dari layar
+        // diperkecil (zoom) supaya tidak terpotong.
         private const val FIT_SCRIPT = """
 (function () {
-  function apply() {
+  var timer = null;
+  function css() {
     var root = document.documentElement;
     if (!root) return;
     if (!document.getElementById('__sl_fit')) {
       var st = document.createElement('style');
       st.id = '__sl_fit';
-      st.textContent = 'html,body{margin:0!important;max-width:100vw;overflow-x:hidden}';
+      st.textContent = 'html,body{margin:0!important}';
       (document.head || root).appendChild(st);
     }
     if (window === window.top) {
@@ -383,12 +408,29 @@ class WebActivity : AppCompatActivity() {
         m = document.createElement('meta');
         m.name = 'viewport';
         (document.head || root).appendChild(m);
+        m.content = 'width=device-width, initial-scale=1';
       }
-      m.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
     }
   }
-  apply();
-  document.addEventListener('DOMContentLoaded', apply);
+  function fit() {
+    var de = document.documentElement, b = document.body;
+    if (!de || !b) return;
+    de.style.zoom = '';
+    var vw = de.clientWidth || window.innerWidth;
+    var sw = Math.max(de.scrollWidth, b.scrollWidth);
+    if (vw > 0 && sw > vw + 2) {
+      de.style.zoom = Math.max(0.5, vw / sw);
+    }
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(fit, 150);
+  }
+  css();
+  document.addEventListener('DOMContentLoaded', function () { css(); schedule(); });
+  window.addEventListener('load', schedule);
+  window.addEventListener('resize', schedule);
+  try { new MutationObserver(schedule).observe(document, { childList: true, subtree: true }); } catch (e) {}
 })();
 """
     }
