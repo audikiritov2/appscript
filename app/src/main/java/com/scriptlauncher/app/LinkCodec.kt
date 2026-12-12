@@ -19,6 +19,8 @@ object LinkCodec {
                     .put("group", it.group)
                     .put("color", it.color)
                     .put("emoji", it.emoji)
+                    .put("chrome", it.chrome)
+                    .put("account", it.account)
             )
         }
         return JSONObject().put("app", MARK).put("links", arr).toString()
@@ -44,7 +46,9 @@ object LinkCodec {
                         url = url,
                         group = o.optString("group", ""),
                         color = o.optInt("color", 0),
-                        emoji = o.optString("emoji", "")
+                        emoji = o.optString("emoji", ""),
+                        chrome = o.optBoolean("chrome", false),
+                        account = o.optInt("account", -1)
                     )
                 )
             }

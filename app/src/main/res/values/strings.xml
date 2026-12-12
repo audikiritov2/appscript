@@ -50,4 +50,12 @@
     <string name="impor_gagal">Daftar tidak valid</string>
     <string name="impor_konfirmasi">Tambahkan %1$d aplikasi dari daftar yang dibagikan?</string>
     <string name="impor_selesai">%1$d aplikasi ditambahkan</string>
+    <string name="buka_dengan">Buka dengan</string>
+    <string name="mode_app">Dalam aplikasi</string>
+    <string name="mode_chrome">Chrome (akun Google)</string>
+    <string name="akun_google">Akun Google (mode Chrome)</string>
+    <string name="akun_otomatis">Otomatis</string>
+    <string name="akun_n">Akun %1$d</string>
+    <string name="petunjuk_akun">Mode Chrome memakai akun Google yang sudah login di Chrome. Akun 1 = akun pertama di Chrome, dst. Pakai mode ini untuk Apps Script yang meminta login.</string>
+    <string name="ganti_akun">Ganti akun Google</string>
 </resources>

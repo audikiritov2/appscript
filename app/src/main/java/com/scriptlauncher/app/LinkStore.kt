@@ -9,13 +9,17 @@ import org.json.JSONObject
  * group  = nama divisi/kelompok (kosong = Umum)
  * color  = warna avatar (0 = otomatis)
  * emoji  = emoji pengganti huruf awal di avatar (kosong = huruf awal)
+ * chrome = true: buka di Chrome (pakai akun Google yang login di Chrome)
+ * account= nomor akun Google di Chrome (0 = Akun 1, dst; -1 = otomatis)
  */
 data class SavedLink(
     val name: String,
     val url: String,
     val group: String = "",
     val color: Int = 0,
-    val emoji: String = ""
+    val emoji: String = "",
+    val chrome: Boolean = false,
+    val account: Int = -1
 )
 
 class LinkStore(context: Context) {
@@ -50,7 +54,9 @@ class LinkStore(context: Context) {
                         url = url,
                         group = o.optString("group", ""),
                         color = o.optInt("color", 0),
-                        emoji = o.optString("emoji", "")
+                        emoji = o.optString("emoji", ""),
+                        chrome = o.optBoolean("chrome", false),
+                        account = o.optInt("account", -1)
                     )
                 )
             }
@@ -68,6 +74,8 @@ class LinkStore(context: Context) {
                     .put("group", it.group)
                     .put("color", it.color)
                     .put("emoji", it.emoji)
+                    .put("chrome", it.chrome)
+                    .put("account", it.account)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()

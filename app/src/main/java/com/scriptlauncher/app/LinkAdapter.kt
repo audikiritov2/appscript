@@ -124,7 +124,11 @@ class LinkAdapter(
     private fun bindItem(holder: ItemVH, link: SavedLink) {
         val uri = Uri.parse(link.url)
         holder.name.text = link.name
-        holder.url.text = "${uri.host.orEmpty()} · …/${uri.lastPathSegment.orEmpty()}"
+        val extra = buildString {
+            if (link.chrome) append(" · Chrome")
+            if (link.account >= 0) append(" · Akun ${link.account + 1}")
+        }
+        holder.url.text = "${uri.host.orEmpty()} · …/${uri.lastPathSegment.orEmpty()}$extra"
         holder.avatar.text = link.emoji.ifBlank { link.name.trim().take(1).uppercase() }
         val color = if (link.color != 0) {
             link.color

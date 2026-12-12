@@ -25,7 +25,9 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.browser.customtabs.CustomTabsIntent
 import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -58,7 +60,7 @@ class MainActivity : AppCompatActivity() {
         adapter = LinkAdapter(
             all = store.load().toMutableList(),
             generalLabel = getString(R.string.umum),
-            onOpen = { openUrl(it.url) },
+            onOpen = { openLink(it) },
             onEdit = { showLinkDialog(it, it.url) }
         )
         val rv = findViewById<RecyclerView>(R.id.rvLinks)
@@ -134,6 +136,20 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, WebActivity::class.java).putExtra(WebActivity.EXTRA_URL, url))
     }
 
+    // Buka aplikasi tersimpan: dalam aplikasi (WebView) atau Chrome dengan akun pilihan
+    private fun openLink(link: SavedLink) {
+        val url = UrlUtils.withAccount(link.url, link.account)
+        if (link.chrome) {
+            try {
+                CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(url))
+            } catch (e: ActivityNotFoundException) {
+                toast(R.string.tidak_bisa_dibuka)
+            }
+        } else {
+            openUrl(url)
+        }
+    }
+
     private fun saveCurrent() {
         val url = UrlUtils.extract(etUrl.text?.toString())
         if (url == null) {
@@ -157,6 +173,23 @@ class MainActivity : AppCompatActivity() {
         etGroup.setText(existing?.group.orEmpty())
         etEmoji.setText(existing?.emoji.orEmpty())
         var selectedColor = existing?.color ?: 0
+
+        val modeGroup = view.findViewById<ChipGroup>(R.id.modeGroup)
+        val accountGroup = view.findViewById<ChipGroup>(R.id.accountGroup)
+        fun addChoice(group: ChipGroup, label: String, value: Any, checked: Boolean) {
+            val chip = layoutInflater.inflate(R.layout.chip_choice, group, false) as Chip
+            chip.id = View.generateViewId()
+            chip.text = label
+            chip.tag = value
+            group.addView(chip)
+            if (checked) group.check(chip.id)
+        }
+        addChoice(modeGroup, getString(R.string.mode_app), false, existing?.chrome != true)
+        addChoice(modeGroup, getString(R.string.mode_chrome), true, existing?.chrome == true)
+        addChoice(accountGroup, getString(R.string.akun_otomatis), -1, (existing?.account ?: -1) < 0)
+        for (i in 0..4) {
+            addChoice(accountGroup, getString(R.string.akun_n, i + 1), i, existing?.account == i)
+        }
 
         adapter.groups().forEach { g ->
             groupChips.addView(Chip(this).apply {
@@ -207,7 +240,9 @@ class MainActivity : AppCompatActivity() {
                     url = url,
                     group = etGroup.text.toString().trim(),
                     color = selectedColor,
-                    emoji = etEmoji.text.toString().trim()
+                    emoji = etEmoji.text.toString().trim(),
+                    chrome = (view.findViewById<Chip>(modeGroup.checkedChipId)?.tag as? Boolean) ?: false,
+                    account = (view.findViewById<Chip>(accountGroup.checkedChipId)?.tag as? Int) ?: -1
                 )
                 if (existing == null) adapter.add(link) else adapter.replace(existing, link)
                 store.save(adapter.all)

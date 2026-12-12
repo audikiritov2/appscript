@@ -6,6 +6,10 @@
         android:title="@string/muat_ulang"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_account"
+        android:title="@string/ganti_akun"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_browser"
         android:title="@string/buka_di_chrome"
         app:showAsAction="never" />

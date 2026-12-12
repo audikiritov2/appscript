@@ -25,4 +25,15 @@ object UrlUtils {
         }
         return if (Uri.parse(https).host.isNullOrBlank()) null else https
     }
+
+    /** Tambahkan authuser=N (pilih akun Google di Chrome). account < 0 = tidak diubah. */
+    fun withAccount(url: String, account: Int): String {
+        if (account < 0) return url
+        val uri = Uri.parse(url)
+        val builder = uri.buildUpon().clearQuery()
+        uri.queryParameterNames.filter { it != "authuser" }.forEach { name ->
+            uri.getQueryParameters(name).forEach { builder.appendQueryParameter(name, it) }
+        }
+        return builder.appendQueryParameter("authuser", account.toString()).build().toString()
+    }
 }

@@ -30,6 +30,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
 
@@ -112,6 +115,16 @@ class WebActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
+            useWideViewPort = true
+            loadWithOverviewMode = false
+            builtInZoomControls = false
+            displayZoomControls = false
+        }
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+
+        // Hilangkan celah kiri-kanan: script dijalankan di semua frame (termasuk iframe Apps Script)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, FIT_SCRIPT, setOf("*"))
         }
 
         webView.webViewClient = object : WebViewClient() {
@@ -129,6 +142,7 @@ class WebActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
+                view.evaluateJavascript(FIT_SCRIPT, null)
             }
         }
 
@@ -194,7 +208,8 @@ class WebActivity : AppCompatActivity() {
         if (host == "accounts.google.com") {
             // Google memblokir login di WebView -> buka di Chrome
             Toast.makeText(this, R.string.butuh_login, Toast.LENGTH_LONG).show()
-            openInCustomTab(uri)
+            // Buka link aplikasinya di Chrome: login dan pilih akun diurus Chrome
+            openInCustomTab(Uri.parse(startUrl))
             if (!webView.canGoBack()) finish()
             return true
         }
@@ -298,11 +313,28 @@ class WebActivity : AppCompatActivity() {
             webView.reload()
             true
         }
+        R.id.action_account -> {
+            showAccountDialog()
+            true
+        }
         R.id.action_browser -> {
             openInCustomTab(Uri.parse(webView.url ?: startUrl))
             true
         }
         else -> super.onOptionsItemSelected(item)
+    }
+
+    // Ganti akun Google: buka link yang sama di Chrome dengan akun pilihan
+    private fun showAccountDialog() {
+        val current = webView.url ?: startUrl
+        val names = Array(5) { getString(R.string.akun_n, it + 1) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ganti_akun)
+            .setItems(names) { _, which ->
+                openInCustomTab(Uri.parse(UrlUtils.withAccount(current, which)))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -333,5 +365,31 @@ class WebActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_URL = "extra_url"
         private const val PHOTO_DIR = "photos"
+
+        private const val FIT_SCRIPT = """
+(function () {
+  function apply() {
+    var root = document.documentElement;
+    if (!root) return;
+    if (!document.getElementById('__sl_fit')) {
+      var st = document.createElement('style');
+      st.id = '__sl_fit';
+      st.textContent = 'html,body{margin:0!important;max-width:100vw;overflow-x:hidden}';
+      (document.head || root).appendChild(st);
+    }
+    if (window === window.top) {
+      var m = document.querySelector('meta[name=viewport]');
+      if (!m) {
+        m = document.createElement('meta');
+        m.name = 'viewport';
+        (document.head || root).appendChild(m);
+      }
+      m.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+    }
+  }
+  apply();
+  document.addEventListener('DOMContentLoaded', apply);
+})();
+"""
     }
 }
