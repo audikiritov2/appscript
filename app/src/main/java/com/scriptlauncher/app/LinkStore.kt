@@ -32,6 +32,15 @@ class LinkStore(context: Context) {
             prefs.edit().putString(KEY_APK, value).apply()
         }
 
+    /** Token admin GitHub, terenkripsi (Android Keystore). null = belum login. */
+    var adminToken: String?
+        get() = prefs.getString(KEY_TOKEN, null)?.let { SecureStore.decrypt(it) }
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove(KEY_TOKEN) else putString(KEY_TOKEN, SecureStore.encrypt(value))
+            }.apply()
+        }
+
     fun load(): List<SavedLink> {
         // Pertama kali dibuka: isi daftar dengan link bawaan (DefaultLinks.kt)
         if (!prefs.contains(KEY)) {
@@ -84,5 +93,6 @@ class LinkStore(context: Context) {
     private companion object {
         const val KEY = "items"
         const val KEY_APK = "apk_url"
+        const val KEY_TOKEN = "admin_token"
     }
 }

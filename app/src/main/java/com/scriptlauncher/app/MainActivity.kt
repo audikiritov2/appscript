@@ -22,6 +22,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import java.net.HttpURLConnection
+import java.util.concurrent.Executors
 import java.net.URL
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -47,6 +48,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmptyIcon: TextView
     private lateinit var tvEmptyTitle: TextView
     private lateinit var tvEmptyBody: TextView
+    private val pushExecutor = Executors.newSingleThreadExecutor()
+    private val deletedUrls = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -250,8 +253,9 @@ class MainActivity : AppCompatActivity() {
                     chrome = (view.findViewById<Chip>(modeGroup.checkedChipId)?.tag as? Boolean) ?: false,
                     account = (view.findViewById<Chip>(accountGroup.checkedChipId)?.tag as? Int) ?: -1
                 )
+                deletedUrls.remove(link.url)
                 if (existing == null) adapter.add(link) else adapter.replace(existing, link)
-                store.save(adapter.all)
+                saveAll()
                 refreshEmpty()
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -281,13 +285,15 @@ class MainActivity : AppCompatActivity() {
                 val pos = viewHolder.bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return
                 val link = adapter.linkAt(pos) ?: return
+                deletedUrls.add(link.url)
                 val index = adapter.remove(link)
-                store.save(adapter.all)
+                saveAll()
                 refreshEmpty()
                 Snackbar.make(findViewById(R.id.root), R.string.dihapus, Snackbar.LENGTH_LONG)
                     .setAction(R.string.urungkan) {
+                        deletedUrls.remove(link.url)
                         adapter.insertAt(index, link)
-                        store.save(adapter.all)
+                        saveAll()
                         refreshEmpty()
                     }
                     .show()
@@ -299,12 +305,16 @@ class MainActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menuInflater.inflate(R.menu.main_menu, menu)
+            menu.findItem(R.id.action_login).setTitle(
+                if (store.adminToken != null) R.string.logout_admin else R.string.login_admin
+            )
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     R.id.action_default -> openDefaultSettings()
                     R.id.action_share_apk -> shareApk()
                     R.id.action_pull -> pullFromGithub(silent = false)
-                    R.id.action_push -> pushToGithub()
+                    R.id.action_push -> if (store.adminToken != null) autoPush() else pushToGithub()
+                    R.id.action_login -> onLoginMenu()
                     R.id.action_export -> exportList()
                     R.id.action_import -> importList()
                 }
@@ -374,6 +384,7 @@ class MainActivity : AppCompatActivity() {
         for (n in list) {
             val old = adapter.all.firstOrNull { it.url == n.url }
             if (old == null) {
+                deletedUrls.remove(n.url)
                 adapter.add(n)
                 added++
             } else if (fromGithub) {
@@ -385,7 +396,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (added + updated > 0) {
-            store.save(adapter.all)
+            if (fromGithub) store.save(adapter.all) else saveAll()
             refreshEmpty()
         }
         if (silent && added + updated == 0) return
@@ -438,6 +449,79 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    // ---- Mode admin: simpan otomatis ke GitHub ----
+
+    private fun onLoginMenu() {
+        if (store.adminToken != null) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.logout_admin)
+                .setMessage(R.string.logout_info)
+                .setPositiveButton(R.string.keluar) { _, _ -> store.adminToken = null }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = getString(R.string.token_hint)
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.login_admin)
+            .setMessage(R.string.login_info)
+            .setView(padded(input))
+            .setPositiveButton(R.string.login) { _, _ ->
+                val token = input.text.toString().filterNot { it.isWhitespace() || it == '"' || it == '\'' }
+                if (token.isEmpty()) return@setPositiveButton
+                Toast.makeText(this, R.string.memeriksa_token, Toast.LENGTH_SHORT).show()
+                Thread {
+                    val r = GitHubSync.verify(token)
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (r.ok) {
+                            store.adminToken = token
+                            Toast.makeText(this, R.string.login_berhasil, Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(this, r.message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // Kirim daftar ke GitHub. Tambahan dari admin lain (belum ada di HP ini) ikut digabung,
+    // kecuali yang sengaja dihapus di sesi ini.
+    private fun saveAll() {
+        store.save(adapter.all)
+        autoPush()
+    }
+
+    private fun autoPush() {
+        val token = store.adminToken ?: return
+        val local = adapter.all.toList()
+        val deleted = deletedUrls.toSet()
+        pushExecutor.execute {
+            var extra: List<SavedLink> = emptyList()
+            val result = GitHubSync.push(token) { remoteText ->
+                val remote = LinkCodec.decode(remoteText).orEmpty()
+                extra = remote.filter { r -> local.none { it.url == r.url } && r.url !in deleted }
+                LinkCodec.encode(local + extra, 2) + "\n"
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (result.ok && extra.isNotEmpty()) {
+                    extra.forEach { adapter.add(it) }
+                    store.save(adapter.all)
+                    refreshEmpty()
+                }
+                val msg = if (result.ok) getString(R.string.tersimpan_github) else result.message
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // Kirim link unduh APK ke grup WhatsApp tim (link disimpan di HP)

@@ -65,4 +65,14 @@
     <string name="sudah_terbaru">Sudah yang terbaru</string>
     <string name="lanjut">Lanjut</string>
     <string name="simpan_github_info">Daftar akan disalin ke clipboard dan halaman edit GitHub dibuka. Di sana, hapus semua isi file, tempel, lalu tekan Commit. Daftar ini PUBLIK: jangan simpan link rahasia.</string>
+    <string name="login_admin">Login admin GitHub</string>
+    <string name="logout_admin">Keluar admin GitHub</string>
+    <string name="login">Login</string>
+    <string name="keluar">Keluar</string>
+    <string name="token_hint">Token GitHub</string>
+    <string name="memeriksa_token">Memeriksa token…</string>
+    <string name="login_berhasil">Login admin berhasil. Perubahan otomatis tersimpan ke GitHub.</string>
+    <string name="tersimpan_github">Tersimpan ke GitHub ✓</string>
+    <string name="login_info">Tempel token GitHub (fine-grained, hanya repo appscript, izin Contents: Read and write). Token disimpan terenkripsi di HP ini. Setelah login, setiap tambah, ubah, dan hapus link langsung disimpan ke GitHub.</string>
+    <string name="logout_info">Token dihapus dari HP ini. Perubahan berikutnya tidak lagi dikirim ke GitHub.</string>
 </resources>

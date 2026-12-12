@@ -4,6 +4,9 @@
         android:id="@+id/action_share_apk"
         android:title="@string/bagikan_apk" />
     <item
+        android:id="@+id/action_login"
+        android:title="@string/login_admin" />
+    <item
         android:id="@+id/action_pull"
         android:title="@string/tarik_github" />
     <item

@@ -44,3 +44,9 @@ Tanpa itu, tetap bisa lewat tombol **Bagikan** atau tombol **Tempel**.
 - Menu ⋮ -> **Tarik dari GitHub**: ambil daftar terbaru. Aplikasi juga menarik otomatis saat dibuka.
 - Menu ⋮ -> **Simpan ke GitHub**: daftar disalin, halaman edit `links.json` terbuka di Chrome.
   Hapus isi lama, tempel, lalu Commit (perlu login GitHub di Chrome).
+
+## Mode admin (simpan otomatis ke GitHub)
+
+Menu ⋮ -> **Login admin GitHub** -> tempel token fine-grained (hanya repo `appscript`, izin
+*Contents: Read and write*). Token disimpan terenkripsi (Android Keystore), tidak masuk APK.
+Setelah login, tambah/ubah/hapus link langsung tersimpan ke `links.json`.
