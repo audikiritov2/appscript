@@ -143,11 +143,19 @@ class WebActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                progress.animate().cancel()
+                progress.alpha = 1f
                 progress.visibility = View.VISIBLE
+                view.animate().cancel()
+                view.alpha = 0.4f
+            }
+
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                view.animate().alpha(1f).setDuration(280).start()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                progress.visibility = View.GONE
+                view.animate().alpha(1f).setDuration(200).start()
                 if (fitOn && !desktop) view.evaluateJavascript(FIT_SCRIPT, null)
             }
         }
@@ -155,7 +163,14 @@ class WebActivity : AppCompatActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress.progress = newProgress
-                progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                if (newProgress in 1..99) {
+                    progress.animate().cancel()
+                    progress.alpha = 1f
+                    progress.visibility = View.VISIBLE
+                } else {
+                    progress.animate().alpha(0f).setDuration(300)
+                        .withEndAction { progress.visibility = View.GONE }.start()
+                }
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {

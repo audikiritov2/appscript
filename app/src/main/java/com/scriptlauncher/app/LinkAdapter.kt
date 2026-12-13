@@ -4,8 +4,11 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
@@ -146,6 +149,17 @@ class LinkAdapter(
         card.strokeColor = ColorUtils.setAlphaComponent(color, 90)
         card.strokeWidth = (1 * card.resources.displayMetrics.density).toInt()
 
+        card.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(OvershootInterpolator()).start()
+            }
+            false
+        }
         card.setOnClickListener { onOpen(link) }
         card.setOnLongClickListener {
             onEdit(link)
@@ -202,6 +216,16 @@ class RecentAdapter(
         holder.name.text = link.name
         holder.avatar.text = LinkAdapter.labelOf(link)
         (holder.avatar.background.mutate() as GradientDrawable).setColor(LinkAdapter.colorOf(link))
+        holder.itemView.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(OvershootInterpolator(3f)).start()
+            }
+            false
+        }
         holder.itemView.setOnClickListener { onOpen(link) }
     }
 }

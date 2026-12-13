@@ -77,6 +77,7 @@
 
             <!-- Statistik -->
             <LinearLayout
+                android:id="@+id/statsRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
@@ -213,6 +214,7 @@
 
             <!-- Buka cepat (isi link) -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/quickCard"
                 style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -341,6 +343,7 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvLinks"
+                android:layoutAnimation="@anim/layout_fall"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:clipToPadding="false"

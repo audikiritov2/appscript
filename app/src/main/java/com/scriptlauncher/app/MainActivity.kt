@@ -1,5 +1,7 @@
 package com.scriptlauncher.app
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -14,6 +16,8 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -62,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvHint: TextView
     private lateinit var btnSave: View
     private lateinit var sectionRecent: View
+    private var bounce: ObjectAnimator? = null
     private val pushExecutor = Executors.newSingleThreadExecutor()
     private val deletedUrls = mutableSetOf<String>()
 
@@ -123,10 +128,16 @@ class MainActivity : AppCompatActivity() {
         refreshEmpty()
         applyMode()
         refreshRecent()
+        if (savedInstanceState == null) playEntrance(R.id.statsRow, R.id.sectionRecent, R.id.quickCard)
         if (savedInstanceState == null) {
             handleShare(intent)
             pullFromGithub(silent = true)
         }
+    }
+
+    override fun onDestroy() {
+        bounce?.cancel()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -345,10 +356,38 @@ class MainActivity : AppCompatActivity() {
         }
         val tgl = SimpleDateFormat("EEE, d MMM", Locale("id", "ID")).format(Date())
         tvGreeting.text = "$sapa · $tgl"
-        tvStatApps.text = adapter.all.size.toString()
-        tvStatGroups.text = adapter.groups().size.toString()
+        animateCount(tvStatApps, adapter.all.size)
+        animateCount(tvStatGroups, adapter.groups().size)
         val sync = store.lastSync
         tvStatSync.text = if (sync == 0L) "–" else SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(sync))
+    }
+
+    // Angka statistik naik pelan-pelan saat berubah
+    private fun animateCount(tv: TextView, to: Int) {
+        val from = tv.text.toString().toIntOrNull() ?: 0
+        if (from == to) {
+            tv.text = to.toString()
+            return
+        }
+        ValueAnimator.ofInt(from, to).apply {
+            duration = 600
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { tv.text = (it.animatedValue as Int).toString() }
+            start()
+        }
+    }
+
+    // Bagian dashboard muncul bergantian dari bawah
+    private fun playEntrance(vararg ids: Int) {
+        val dist = 28 * resources.displayMetrics.density
+        ids.forEachIndexed { i, id ->
+            val v = findViewById<View>(id) ?: return@forEachIndexed
+            v.alpha = 0f
+            v.translationY = dist
+            v.animate().alpha(1f).translationY(0f)
+                .setStartDelay(90L * i + 80).setDuration(400)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
     }
 
     private fun refreshRecent() {
@@ -468,6 +507,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (added + updated > 0) {
+            findViewById<RecyclerView>(R.id.rvLinks).scheduleLayoutAnimation()
             if (fromGithub) store.save(adapter.all) else saveAll()
             refreshEmpty()
         }
@@ -647,6 +687,17 @@ class MainActivity : AppCompatActivity() {
         etSearch.visibility = if (total > 0) View.VISIBLE else View.GONE
         if (adapter.visibleCount() == 0) {
             emptyView.visibility = View.VISIBLE
+            if (bounce == null) {
+                bounce = ObjectAnimator.ofFloat(
+                    tvEmptyIcon, "translationY", 0f, -14 * resources.displayMetrics.density
+                ).apply {
+                    duration = 700
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = AccelerateDecelerateInterpolator()
+                    start()
+                }
+            }
             if (total == 0) {
                 tvEmptyIcon.text = "🚀"
                 tvEmptyTitle.setText(R.string.kosong_judul)
@@ -658,6 +709,9 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             emptyView.visibility = View.GONE
+            bounce?.cancel()
+            bounce = null
+            tvEmptyIcon.translationY = 0f
         }
         refreshStats()
     }
